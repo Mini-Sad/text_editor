@@ -6,17 +6,22 @@
 # OCAMLLIBS=-I /pub/FISE_PRFO23/ocaml/graphics  -dllpath /pub/FISE_PRFO23/ocaml/stublibs/ -I /pub/FISE_PRFO23/ocaml/stublibs/
 OCAMLLIBS=-I +graphics
 
-FICHIER=projet.ml 
+FICHIER=projet.ml
+FICHIER2=projet_v2.ml
 BIN=editeur
+BIN2=editeur_v2
 
 
 
-test: projet.cmo
-	ocamlc -g $(OCAMLLIBS) graphics.cma projet.cmo -o $@
+test: projet_v2.cmo
+	ocamlc -g $(OCAMLLIBS) graphics.cma projet_v2.cmo -o $@
 
 
 $(BIN): projet.cmo
 	ocamlc -g $(OCAMLLIBS) graphics.cma projet.cmo -o $@
+
+$(BIN2): projet_v2.cmo
+	ocamlc -g $(OCAMLLIBS) graphics.cma projet_v2.cmo -o $@
 
 %.cmo : %.ml 
 	ocamlc -g $(OCAMLLIBS) -c $<
@@ -26,4 +31,4 @@ $(BIN): projet.cmo
 
 
 clean : 
-	rm -f projet.cmo projet.cmi $(BIN) *~
+	rm -f *.cmo *.cmi $(BIN) $(BIN2) *~

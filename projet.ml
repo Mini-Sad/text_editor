@@ -33,13 +33,17 @@ let empty_line = { before = []; current = Cursor; after = []; pos = 0 };;
 
 let empty_buf = { before = []; current = empty_line; after = []; pos = 0 };;
 
+
 (** NE RIEN MODIFIER AVANT CE POINT **)
 
 let sx = 800 (* Largeur fenêtre *)
 let sy = 600 (* Hauteur fenêtre *)
 
+(***** FONCTIONS DE BASE *****)
+
 (** 
 * Récupère l'élément courant du zipper 
+* Type : ('a, 'b) zipper -> 'b
 * @requires zipper valide
 * @ensures retourne l'élément courant
 * @raises aucune exception
@@ -48,6 +52,7 @@ let get_current z = z.current
 
 (** 
 * Récupère la position courante du zipper
+* Type : ('a, 'b) zipper -> int
 * @requires zipper valide
 * @ensures retourne la position courante
 * @raises aucune exception
@@ -55,26 +60,30 @@ let get_current z = z.current
 let get_pos z = z.pos
 
 (** 
-* Applique une fonction sur tous les éléments du zipper
+* Fold sur le type zipper
+* Type : ('a -> 'c -> 'c) -> ('b -> 'c -> 'c) -> 'c -> ('a,'b) zipper -> 'c
 * @requires fonctions f et g valides
 * @ensures traite d'abord les éléments avant, puis courant, puis après
 * @raises aucune exception
 *)
 let fold f g acc z =
-  let acc1 = List.fold_right f z.before acc in   (* Éléments avant *)
-  let acc2 = g z.current acc1 in                (* Élément courant *)
-  List.fold_left f acc2 z.after                 (* Éléments après *)
+  let acc1 = List.fold_right f z.before acc in
+  let acc2 = g z.current acc1 in
+  List.fold_left f acc2 z.after
+
+(***** FONCTIONS DE DÉPLACEMENT *****)
 
 (** 
-* Déplace le curseur à gauche
+* Déplacement à gauche (version basique)
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures déplace à gauche si possible, sinon ne change rien
 * @raises aucune exception
 *)
 let move_left buf =
   match buf.current.before with
-  | [] -> buf (* Début de ligne - on ne bouge pas *)
-  | hd::tl -> (* On déplace le curseur à gauche *)
+  | [] -> buf
+  | hd::tl ->
       { buf with
         current = {
           before = tl;
@@ -85,15 +94,16 @@ let move_left buf =
       }
 
 (** 
-* Déplace le curseur à droite 
+* Déplacement à droite (version basique)
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures déplace à droite si possible, sinon ne change rien
 * @raises aucune exception
 *)
 let move_right buf = 
   match buf.current.after with
-  | [] -> buf (* Fin de ligne - on ne bouge pas *)
-  | hd::tl -> (* On déplace le curseur à droite *)
+  | [] -> buf
+  | hd::tl ->
       { buf with
         current = {
           before = hd :: buf.current.before;
@@ -104,15 +114,16 @@ let move_right buf =
       }
 
 (** 
-* Déplace le curseur vers le haut 
+* Déplacement vers le haut (version basique)
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures déplace vers le haut si possible, sinon ne change rien
 * @raises aucune exception
 *)
 let move_up buf = 
   match buf.before with
-  | [] -> buf (* Première ligne - on ne bouge pas *)
-  | prev_line::other_lines -> (* On monte d'une ligne *)
+  | [] -> buf
+  | prev_line::other_lines ->
       { 
         before = other_lines;
         current = prev_line;
@@ -121,15 +132,16 @@ let move_up buf =
       }
 
 (** 
-* Déplace le curseur vers le bas
+* Déplacement vers le bas (version basique)
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures déplace vers le bas si possible, sinon ne change rien
 * @raises aucune exception
 *)
 let move_down buf = 
   match buf.after with
-  | [] -> buf (* Dernière ligne - on ne bouge pas *)
-  | next_line::other_lines -> (* On descend d'une ligne *)
+  | [] -> buf
+  | next_line::other_lines ->
       { 
         before = buf.current :: buf.before;
         current = next_line;
@@ -137,8 +149,11 @@ let move_down buf =
         pos = buf.pos + 1
       }
 
+(***** FONCTIONS D'ÉDITION *****)
+
 (** 
-* Insère un caractère à la position courante
+* Insertion de caractère
+* Type : char -> buffer -> buffer
 * @requires caractère valide
 * @ensures ajoute le caractère avant le curseur
 * @raises aucune exception
@@ -154,29 +169,16 @@ let insert_char ch buf =
   }
 
 (** 
-* Supprime le caractère après le curseur (touche Suppr)
-* @requires buffer valide
-* @ensures supprime le caractère suivant si possible
-* @raises aucune exception
-*)
-let do_suppr buf =
-  match buf.current.after with
-  | [] -> buf (* Fin de ligne - rien à supprimer *)
-  | _::tl -> (* On supprime le caractère suivant *)
-      { buf with
-        current = { buf.current with after = tl }
-      }
-
-(** 
-* Supprime le caractère avant le curseur (touche Backspace)
+* Suppression avant le curseur (Backspace basique)
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures supprime le caractère précédent si possible
 * @raises aucune exception
 *)
 let do_backspace buf =
   match buf.current.before with
-  | [] -> buf (* Début de ligne - rien à supprimer *)
-  | _::tl -> (* On supprime le caractère précédent *)
+  | [] -> buf
+  | _::tl ->
       { buf with
         current = {
           before = tl;
@@ -187,32 +189,48 @@ let do_backspace buf =
       }
 
 (** 
-* Crée une nouvelle ligne à la position courante
+* Suppression après le curseur (Delete basique)
+* Type : buffer -> buffer
+* @requires buffer valide
+* @ensures supprime le caractère suivant si possible
+* @raises aucune exception
+*)
+let do_suppr buf =
+  match buf.current.after with
+  | [] -> buf
+  | _::tl ->
+      { buf with
+        current = { buf.current with after = tl }
+      }
+
+(** 
+* Création de nouvelle ligne
+* Type : buffer -> buffer
 * @requires buffer valide
 * @ensures scinde la ligne au curseur
 * @raises aucune exception
 *)
 let create_newline buf =
-  let new_line = { (* Nouvelle ligne vide après le curseur *)
+  let new_line = {
     before = [];
     current = Cursor;
     after = buf.current.after;
     pos = 0
   } in
-  let current_line = { (* Ligne courante tronquée avant le curseur *)
+  let current_line = {
     before = buf.current.before;
     current = Cursor;
     after = [];
     pos = buf.current.pos
   } in
-  { (* Nouveau buffer avec la ligne scindée *)
+  {
     before = current_line :: buf.before;
     current = new_line;
     after = buf.after;
     pos = buf.pos + 1
   }
 
-(***** NE RIEN MODIFIER À PARTIR DE CE POINT **)       
+(***** NE RIEN MODIFIER À PARTIR DE CE POINT **)      
 
 let apply_action a buf =
     match a with
