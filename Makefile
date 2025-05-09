@@ -13,8 +13,8 @@ BIN2=editeur_v2
 
 
 
-test: projet_v2.cmo
-	ocamlc -g $(OCAMLLIBS) graphics.cma projet_v2.cmo -o $@
+test: projet_v2.cmo test.cmo
+	ocamlc -g $(OCAMLLIBS) graphics.cma test.cmo projet_v2.cmo -o $@
 
 
 $(BIN): projet.cmo
@@ -31,4 +31,4 @@ $(BIN2): projet_v2.cmo
 
 
 clean : 
-	rm -f *.cmo *.cmi $(BIN) $(BIN2) *~
+	rm -f *.cmo *.cmi $(BIN) $(BIN2) test *~
