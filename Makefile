@@ -13,8 +13,8 @@ BIN2=editeur_v2
 
 
 
-test: projet_v2.cmo test.cmo
-	ocamlc -g $(OCAMLLIBS) graphics.cma test.cmo projet_v2.cmo -o $@
+test: test.cmo
+	ocamlc -g $(OCAMLLIBS) graphics.cma test.cmo -o $@
 
 
 $(BIN): projet.cmo
