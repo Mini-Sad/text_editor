@@ -3,8 +3,8 @@
 # Pour nettoyer les fichiers générés taper make clean
 # Ne pas modifier ce fichier à moins de comprendre ce que vous faites (ce qui n'est sans doute pas le cas)
 
-# OCAMLLIBS=-I /pub/FISE_PRFO23/ocaml/graphics  -dllpath /pub/FISE_PRFO23/ocaml/stublibs/ -I /pub/FISE_PRFO23/ocaml/stublibs/
-OCAMLLIBS=-I +graphics
+OCAMLLIBS=-I /pub/FISE_PRFO23/ocaml/graphics  -dllpath /pub/FISE_PRFO23/ocaml/stublibs/ -I /pub/FISE_PRFO23/ocaml/stublibs/
+# OCAMLLIBS=-I +graphics
 
 FICHIER=projet.ml
 FICHIER2=projet_v2.ml

@@ -73,255 +73,309 @@ let fold f g acc z =
 (***** FONCTIONS DE DÉPLACEMENT *****)
 
 (** 
-* Déplacement à gauche amélioré
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Déplace à gauche si possible
-*   - En début de ligne, passe en fin de ligne supérieure
-*   - En haut à gauche du buffer, ne change rien
-* @raises aucune exception
-*)
+ * Déplacement à gauche amélioré
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Déplace à gauche si possible
+ *   - En début de ligne, passe en fin de ligne supérieure
+ *   - En haut à gauche du buffer, ne change rien
+ * @raises aucune exception
+ *)
 let move_left buf =
   match buf.current.before with
   | [] -> 
-      if buf.before = [] then buf
+      (* Cas 1 : On est au début de la ligne courante *)
+      if buf.before = [] then 
+        (* Cas 1.1 : Première ligne du buffer -> aucun changement *)
+        buf
       else
-        let prev_line = List.hd buf.before in
-        let other_lines = List.tl buf.before in
+        (* Cas 1.2 : On remonte à la ligne précédente *)
+        let prev_line = List.hd buf.before in  (* Récupère la ligne du dessus *)
+        let other_lines = List.tl buf.before in  (* Lignes restantes au dessus *)
+        
+        (* Calcule la position en fin de ligne précédente *)
         let new_pos = List.length prev_line.before + List.length prev_line.after in
+        
+        (* Construit le nouveau buffer *)
         { 
-          before = other_lines;
+          before = other_lines;  (* Lignes au dessus moins la première *)
           current = {
-            before = List.rev prev_line.after @ prev_line.before;
+            before = List.rev prev_line.after @ prev_line.before;  (* Tous les caractères inversés *)
             current = Cursor;
-            after = [];
-            pos = new_pos
+            after = [];  (* Curseur en fin de ligne *)
+            pos = new_pos  (* Position = longueur totale *)
           };
-          after = buf.current :: buf.after;
-          pos = buf.pos - 1
+          after = buf.current :: buf.after;  (* Ligne courante devient suivante *)
+          pos = buf.pos - 1  (* Décrémente la position verticale *)
         }
   | hd::tl ->
+      (* Cas 2 : Déplacement normal dans la ligne *)
       { buf with
         current = {
-          before = tl;
+          before = tl;  (* Avance dans les caractères before *)
           current = Cursor;
-          after = hd :: buf.current.after;
-          pos = buf.current.pos - 1
+          after = hd :: buf.current.after;  (* Déplace le caractère vers after *)
+          pos = buf.current.pos - 1  (* Décrémente la position horizontale *)
         }
       }
-
+      
 (** 
-* Déplacement à droite amélioré
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Déplace à droite si possible
-*   - En fin de ligne, passe au début de ligne inférieure
-*   - En bas à droite du buffer, ne change rien
-* @raises aucune exception
-*)
+ * Déplacement à droite amélioré
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Déplace à droite si possible
+ *   - En fin de ligne, passe au début de ligne inférieure
+ *   - En bas à droite du buffer, ne change rien
+ * @raises aucune exception
+ *)
 let move_right buf =
   match buf.current.after with
   | [] -> 
-      if buf.after = [] then buf
+      (* Cas 1 : On est en fin de ligne courante *)
+      if buf.after = [] then 
+        (* Cas 1.1 : Dernière ligne du buffer -> aucun changement *)
+        buf 
       else
-        let next_line = List.hd buf.after in
-        let other_lines = List.tl buf.after in
+        (* Cas 1.2 : On descend à la ligne suivante *)
+        let next_line = List.hd buf.after in     (* Récupère la ligne du dessous *)
+        let other_lines = List.tl buf.after in   (* Lignes restantes en dessous *)
+        
+        (* Construit le nouveau buffer *)
         { 
-          before = buf.current :: buf.before;
+          before = buf.current :: buf.before;    (* Ligne courante devient précédente *)
           current = { 
-            next_line with 
-            pos = 0;
-            before = [];
-            after = next_line.after
+            next_line with                       (* Conserve les données de la ligne suivante *)
+            pos = 0;                             (* Positionne en début de ligne *)
+            before = [];                         (* Aucun caractère avant *)
+            after = next_line.after              (* Garde les caractères après *)
           };
-          after = other_lines;
-          pos = buf.pos + 1
+          after = other_lines;                   (* Lignes restantes en dessous *)
+          pos = buf.pos + 1                      (* Incrémente la position verticale *)
         }
   | hd::tl ->
+      (* Cas 2 : Déplacement normal dans la ligne *)
       { buf with
         current = {
-          before = hd :: buf.current.before;
-          current = Cursor;
-          after = tl;
-          pos = buf.current.pos + 1
+          before = hd :: buf.current.before;     (* Ajoute le caractère à before *)
+          current = Cursor;                      (* Maintient le curseur *)
+          after = tl;                            (* Avance dans after *)
+          pos = buf.current.pos + 1              (* Incrémente la position horizontale *)
         }
       }
 
 (** 
-* Déplacement vers le haut
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Déplace vers le haut si possible
-*   - En première ligne, va en début de ligne
-*   - Déjà en haut à gauche, ne change rien
-* @raises aucune exception
-*)
+ * Déplacement vers le haut
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Déplace vers le haut si possible
+ *   - En première ligne, va en début de ligne
+ *   - Déjà en haut à gauche, ne change rien
+ * @raises aucune exception
+ *)
 let move_up buf =
   match buf.before with
   | [] -> 
+      (* Cas 1 : On est sur la première ligne du buffer *)
       if buf.current.pos <> 0 then
+        (* Cas 1.1 : Pas en tout début de ligne -> on va au début *)
         { buf with
           current = {
             buf.current with
-            before = [];
-            after = List.rev buf.current.before @ buf.current.after;
-            pos = 0
+            before = [];  (* Vide la partie before *)
+            after = List.rev buf.current.before @ buf.current.after;  (* Concatène before et after *)
+            pos = 0  (* Positionne en début de ligne *)
           }
         }
-      else buf
+      else 
+        (* Cas 1.2 : Déjà en haut à gauche -> aucun changement *)
+        buf
+  
   | prev_line::other_lines ->
+      (* Cas 2 : Il y a une ligne au-dessus -> déplacement normal *)
       { 
-        before = other_lines;
-        current = prev_line;
-        after = buf.current :: buf.after;
-        pos = buf.pos - 1
+        before = other_lines;  (* Enlève la ligne qu'on va atteindre *)
+        current = prev_line;   (* La ligne précédente devient courante *)
+        after = buf.current :: buf.after;  (* Ligne actuelle va dans after *)
+        pos = buf.pos - 1  (* Décrémente la position verticale *)
       }
 
 (** 
-* Déplacement vers le bas
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Déplace vers le bas si possible
-*   - En dernière ligne, va en fin de ligne
-*   - Déjà en bas à droite, ne change rien
-* @raises aucune exception
-*)
+ * Déplacement vers le bas
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Déplace vers le bas si possible
+ *   - En dernière ligne, va en fin de ligne
+ *   - Déjà en bas à droite, ne change rien
+ * @raises aucune exception
+ *)
 let move_down buf = 
   match buf.after with
   | [] -> 
+      (* Cas 1 : On est sur la dernière ligne du buffer *)
       if buf.current.pos <> List.length buf.current.before + List.length buf.current.after then
+        (* Cas 1.1 : Pas en tout fin de ligne -> on va à la fin *)
         { buf with
           current = {
-            before = List.rev buf.current.after @ buf.current.before;
+            before = List.rev buf.current.after @ buf.current.before;  (* Inverse et concatène les caractères *)
             current = Cursor;
-            after = [];
-            pos = List.length buf.current.before + List.length buf.current.after
+            after = [];  (* Vide la partie after *)
+            pos = List.length buf.current.before + List.length buf.current.after  (* Positionne en fin de ligne *)
           }
         }
-      else buf
+      else 
+        (* Cas 1.2 : Déjà en bas à droite -> aucun changement *)
+        buf
+  
   | next_line::other_lines ->
+      (* Cas 2 : Il y a une ligne en dessous -> déplacement normal *)
       { 
-        before = buf.current :: buf.before;
-        current = next_line;
-        after = other_lines;
-        pos = buf.pos + 1
+        before = buf.current :: buf.before;  (* Ajoute la ligne actuelle à l'historique *)
+        current = next_line;                 (* La ligne suivante devient courante *)
+        after = other_lines;                 (* Conserve les autres lignes suivantes *)
+        pos = buf.pos + 1                    (* Incrémente la position verticale *)
       }
 
 (***** FONCTIONS D'ÉDITION *****)
 
 (** 
-* Insertion de caractère
-* Type : char -> buffer -> buffer
-* @requires caractère dans valid_chars
-* @ensures insère le caractère avant le curseur
-* @raises aucune exception
-*)
+ * Insertion de caractère
+ * Type : char -> buffer -> buffer
+ * @requires caractère dans valid_chars
+ * @ensures insère le caractère avant le curseur
+ * @raises aucune exception
+ *)
 let insert_char ch buf =
-  { buf with
-    current = {
-      before = ch :: buf.current.before;
-      current = Cursor;
-      after = buf.current.after;
-      pos = buf.current.pos + 1
+  { buf with  (* Crée une nouvelle version du buffer *)
+    current = {  (* Met à jour la ligne courante *)
+      before = ch :: buf.current.before;  (* Ajoute le caractère à gauche du curseur *)
+      current = Cursor;  (* Maintient la position du curseur *)
+      after = buf.current.after;  (* Conserve la partie droite inchangée *)
+      pos = buf.current.pos + 1  (* Incrémente la position horizontale *)
     }
   }
 
 (** 
-* Suppression avant le curseur (Backspace)
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Supprime le caractère précédent si possible
-*   - En début de ligne, fusionne avec ligne précédente
-*   - En haut à gauche, ne change rien
-* @raises aucune exception
-*)
+ * Suppression avant le curseur (Backspace)
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Supprime le caractère précédent si possible
+ *   - En début de ligne, fusionne avec ligne précédente
+ *   - En haut à gauche, ne change rien
+ * @raises aucune exception
+ *)
 let do_backspace buf =
   match buf.current.before with
   | [] -> 
-      if buf.before = [] then buf
+      (* Cas 1 : Curseur en début de ligne courante *)
+      if buf.before = [] then 
+        (* Cas 1.1 : Déjà sur la première ligne -> aucune modification *)
+        buf 
       else
-        let prev_line = List.hd buf.before in
-        let new_pos = List.length prev_line.before in
+        (* Cas 1.2 : Fusion avec la ligne précédente *)
+        let prev_line = List.hd buf.before in  (* Récupère la ligne du dessus *)
+        let new_pos = List.length prev_line.before in  (* Position en fin de ligne fusionnée *)
+        
+        (* Construction du nouveau buffer *)
         { 
-          before = List.tl buf.before;
+          before = List.tl buf.before;  (* Supprime la ligne fusionnée *)
           current = {
-            before = prev_line.before;
+            before = prev_line.before;  (* Garde la partie gauche de la ligne précédente *)
             current = Cursor;
-            after = prev_line.after @ buf.current.after;
-            pos = new_pos
+            after = prev_line.after @ buf.current.after;  (* Fusionne les parties droites *)
+            pos = new_pos  (* Nouvelle position = longueur de la partie gauche *)
           };
-          after = buf.after;
-          pos = buf.pos - 1
+          after = buf.after;  (* Lignes suivantes inchangées *)
+          pos = buf.pos - 1  (* Décrémente le numéro de ligne *)
         }
+  
   | _::tl ->
+      (* Cas 2 : Suppression normale dans la ligne *)
       { buf with
         current = {
-          before = tl;
+          before = tl;  (* Supprime le dernier caractère avant le curseur *)
           current = Cursor;
-          after = buf.current.after;
-          pos = buf.current.pos - 1
+          after = buf.current.after;  (* Partie droite inchangée *)
+          pos = buf.current.pos - 1  (* Décrémente la position horizontale *)
         }
       }
 
 (** 
-* Suppression après le curseur (Delete) 
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Supprime le caractère suivant si possible
-*   - En fin de ligne, fusionne avec ligne suivante
-*   - En bas à droite, ne change rien
-* @raises aucune exception
-*)
+ * Suppression après le curseur (Delete) 
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Supprime le caractère suivant si possible
+ *   - En fin de ligne, fusionne avec ligne suivante
+ *   - En bas à droite, ne change rien
+ * @raises aucune exception
+ *)
 let do_suppr buf =
   match buf.current.after with
   | [] -> 
-      if buf.after = [] then buf
+      (* Cas 1 : Curseur en fin de ligne courante *)
+      if buf.after = [] then 
+        (* Cas 1.1 : Dernière ligne du buffer -> aucune modification *)
+        buf 
       else
-        let next_line = List.hd buf.after in
+        (* Cas 1.2 : Fusion avec la ligne suivante *)
+        let next_line = List.hd buf.after in  (* Récupère la ligne du dessous *)
+        
+        (* Construction du nouveau buffer *)
         { buf with
           current = {
-            buf.current with
-            after = next_line.before @ next_line.after
+            buf.current with  (* Conserve les caractéristiques actuelles *)
+            after = next_line.before @ next_line.after  (* Fusionne les parties de la ligne suivante *)
           };
-          after = List.tl buf.after
+          after = List.tl buf.after  (* Supprime la ligne fusionnée *)
         }
+  
   | _::tl ->
-      { buf with current = { buf.current with after = tl } }
+      (* Cas 2 : Suppression normale dans la ligne *)
+      { buf with 
+        current = { 
+          buf.current with 
+          after = tl  (* Supprime le premier caractère après le curseur *)
+        } 
+      }
 
 (** 
-* Création de nouvelle ligne 
-* Type : buffer -> buffer
-* @requires buffer valide
-* @ensures :
-*   - Scinde la ligne au curseur
-*   - Crée une nouvelle ligne après
-*   - Conserve tout le contenu
-* @raises aucune exception
-*)
+ * Création de nouvelle ligne 
+ * Type : buffer -> buffer
+ * @requires buffer valide
+ * @ensures :
+ *   - Scinde la ligne au curseur
+ *   - Crée une nouvelle ligne après
+ *   - Conserve tout le contenu
+ * @raises aucune exception
+ *)
 let create_newline buf =
+  (* Création de la nouvelle ligne (vide au départ) *)
   let new_line = {
-    before = [];
-    current = Cursor;
-    after = buf.current.after;
-    pos = 0
+    before = [];               (* Pas de caractères à gauche du curseur *)
+    current = Cursor;          (* Curseur positionné au début *)
+    after = buf.current.after; (* Reprend la partie droite de la ligne originale *)
+    pos = 0                    (* Positionné en début de ligne *)
   } in
+  
+  (* Modification de la ligne courante *)
   let current_line = {
-    before = buf.current.before;
-    current = Cursor;
-    after = [];
-    pos = buf.current.pos
+    before = buf.current.before; (* Garde la partie gauche originale *)
+    current = Cursor;            (* Maintient le curseur *)
+    after = [];                  (* Vide la partie droite *)
+    pos = buf.current.pos        (* Conserve la position originale *)
   } in
+  
+  (* Construction du nouveau buffer *)
   {
-    before = current_line :: buf.before;
-    current = new_line;
-    after = buf.after;
-    pos = buf.pos + 1
+    before = current_line :: buf.before;  (* Ajoute l'ancienne ligne modifiée à l'historique *)
+    current = new_line;                   (* La nouvelle ligne devient courante *)
+    after = buf.after;                    (* Lignes suivantes inchangées *)
+    pos = buf.pos + 1                     (* Incrémente le numéro de ligne *)
   }
 
 (***** NE RIEN MODIFIER À PARTIR DE CE POINT **)      
